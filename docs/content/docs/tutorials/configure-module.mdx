@@ -1,0 +1,67 @@
+---
+title: Configurer le module
+description: Installer et configurer @your-org/nest-core dans une application NestJS.
+---
+
+## Objectif
+
+Ajouter `@your-org/nest-core` à une application NestJS et le configurer via le pattern de module configurable.
+
+**Pattern** : module configurable + `forRoot` / `forRootAsync`.
+
+## Prérequis
+
+- une application NestJS
+- `@nestjs/common`, `@nestjs/core`, `reflect-metadata` et `rxjs` installés
+
+## Implémentation
+
+<Steps>
+<Step>
+
+### Installer le package
+
+```bash
+pnpm add @your-org/nest-core
+```
+
+</Step>
+<Step>
+
+### Déclarer le module
+
+```ts title="app.module.ts"
+import { Module } from '@nestjs/common';
+import { NestCoreModule } from '@your-org/nest-core';
+
+@Module({
+  imports: [
+    NestCoreModule.forRoot({
+      enabled: true,
+      isGlobal: true,
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+</Step>
+</Steps>
+
+## Configuration asynchrone
+
+Utilisez `forRootAsync()` quand les options viennent d'un provider NestJS.
+
+```ts title="app.module.ts"
+NestCoreModule.forRootAsync({
+  inject: [ConfigService],
+  useFactory: (config: ConfigService) => ({
+    enabled: config.get('FEATURE_ENABLED', false),
+    isGlobal: true,
+  }),
+});
+```
+
+## Résultat attendu
+
+Le module est enregistré dans l'application avec les options fournies. Remplacez les options d'exemple par celles de votre propre package.

@@ -1,0 +1,47 @@
+---
+title: Example application
+description: Minimal NestJS API using the project packages.
+---
+
+`example-api` is a minimal NestJS application showing how to consume `@your-org/nest-core` in an HTTP API.
+
+## Run the application
+
+```bash
+pnpm example:dev
+```
+
+The API starts in watch mode on port `3000`.
+
+## Available endpoint
+
+```http
+GET /health
+```
+
+Response:
+
+```json
+{
+  "status": "ok"
+}
+```
+
+## Module integration
+
+The application imports `NestCoreModule` at the root:
+
+```ts title="app.module.ts"
+NestCoreModule.forRoot({
+  isGlobal: true,
+  enabled: true,
+});
+```
+
+## Role in the project
+
+The example application shows how to:
+
+- register `NestCoreModule` in an application module
+- consume a workspace package through the `workspace:*` protocol
+- expose a minimal HTTP endpoint

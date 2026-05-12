@@ -1,0 +1,49 @@
+---
+title: Premiers pas
+description: Installer le package et l'utiliser dans une application NestJS.
+---
+
+## Prerequis
+
+- Node.js 22 ou plus
+- pnpm 10 ou plus
+- une application NestJS
+
+## Installation du package
+
+```bash
+pnpm add @your-org/nest-core
+```
+
+Le package declare `@nestjs/common`, `@nestjs/core`, `reflect-metadata` et `rxjs` comme peer dependencies. Votre application NestJS doit deja les fournir.
+
+## Configuration minimale
+
+```ts title="app.module.ts"
+import { Module } from '@nestjs/common';
+import { NestCoreModule } from '@your-org/nest-core';
+
+@Module({
+  imports: [
+    NestCoreModule.forRoot({
+      isGlobal: true,
+      enabled: true,
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+## Tester avec l'application d'exemple
+
+```bash
+pnpm example:dev
+```
+
+Puis appelez:
+
+```bash
+curl http://localhost:3000/health
+```
+
+Le endpoint repond `{ "status": "ok" }`.

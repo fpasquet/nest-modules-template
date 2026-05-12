@@ -1,0 +1,59 @@
+---
+title: nest-core
+description: Configurable and publishable boilerplate NestJS module.
+---
+
+`@your-org/nest-core` is the template's example package. It exposes a NestJS module configurable through the `forRoot` / `forRootAsync` pattern, with no business logic. Replace its content with your own package's API.
+
+## Installation
+
+```bash
+pnpm add @your-org/nest-core
+```
+
+The example application shows a complete package configuration in a NestJS API.
+
+## Configuration
+
+```ts title="app.module.ts"
+import { Module } from '@nestjs/common';
+import { NestCoreModule } from '@your-org/nest-core';
+
+@Module({
+  imports: [
+    NestCoreModule.forRoot({
+      isGlobal: true,
+      enabled: true,
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+## Async configuration
+
+```ts title="app.module.ts"
+NestCoreModule.forRootAsync({
+  useFactory: () => ({
+    enabled: process.env.FEATURE_ENABLED === 'true',
+  }),
+});
+```
+
+## Public API
+
+Import only from the package root:
+
+```ts
+import { NestCoreModule } from '@your-org/nest-core';
+import type { NestCoreModuleOptions } from '@your-org/nest-core';
+```
+
+Internal paths like `dist/...` are not part of the public API.
+
+## Options
+
+| Option     | Type      | Description                                     |
+| ---------- | --------- | ----------------------------------------------- |
+| `enabled`  | `boolean` | Example flag exposed to consumers.              |
+| `isGlobal` | `boolean` | Registers the module as a global NestJS module. |
