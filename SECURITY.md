@@ -1,0 +1,18 @@
+# Security Policy
+
+## Supported versions
+
+Only the latest minor version of each package is actively supported with security fixes.
+
+## Reporting a vulnerability
+
+Please do not open a public issue for security vulnerabilities.
+
+Email `security@example.com` with:
+
+- Affected package and version.
+- Vulnerability description.
+- Reproduction steps or proof of concept.
+- Potential impact.
+
+We aim to acknowledge reports within 72 hours.
