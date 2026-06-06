@@ -237,12 +237,27 @@ if (clean) {
 }
 
 console.log('\nNext steps:');
-console.log('  pnpm install        update the lockfile');
-console.log('  pnpm setup-github   configure labels and branch protection (requires gh CLI)');
+console.log('  pnpm install        update the lockfile and install Git hooks');
+console.log('');
+console.log('  Repository config (see MAINTAINERS.md for the full runbook):');
+console.log(
+  '    - edit .github/labels.yml / milestones.yml, then run the "Repository config" workflow',
+);
+console.log('    - apply the branch ruleset once:');
+console.log(
+  '        gh api --method POST /repos/OWNER/REPO/rulesets --input .github/rulesets.json',
+);
+console.log('');
+console.log('  Release lifecycle (see MAINTAINERS.md → Releasing):');
+console.log(
+  '    pnpm changeset:pre:alpha     enter alpha prerelease mode (commit .changeset/pre.json)',
+);
+console.log('    first publish is manual (npm login + pnpm release), then configure npm');
+console.log('    trusted publishing on npmjs.com');
 console.log('');
 console.log('  GitHub Actions variables (Settings → Secrets and variables → Actions → Variables):');
 console.log(
-  '    NPM_PUBLISH_ENABLED = true   enable the release workflow once npm publishing is configured',
+  '    NPM_PUBLISH_ENABLED = true   enable CI publishing once trusted publishing is configured',
 );
 console.log(
   '    VERCEL_PROJECT_ID   = …      enable the deploy-docs workflow once Vercel is linked',

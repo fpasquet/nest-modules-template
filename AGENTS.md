@@ -17,7 +17,7 @@ Constraints:
 
 ## Technical stack
 
-NestJS + TypeScript packages, Jest for tests, ESLint + Prettier, Turborepo for task orchestration, Changesets for versioning and publishing, Fumadocs (Next.js + MDX) for the bilingual `fr` / `en` documentation site. Exact versions live in the respective `package.json` files.
+NestJS + TypeScript packages, Jest for tests, ESLint + Prettier, Turborepo for task orchestration, Changesets for versioning and publishing, Husky + lint-staged + commitlint for Git hooks, Fumadocs (Next.js + MDX) for the bilingual `fr` / `en` documentation site. Exact versions live in the respective `package.json` files.
 
 Shared ESLint / Prettier / TypeScript / Jest rules live in `packages/configs/*` and are consumed as `@repo/*` packages with `workspace:*`. Never duplicate compiler, lint, or test options downstream — extend the preset.
 
@@ -31,7 +31,7 @@ The agent should introspect the workspace before editing; only the non-obvious r
 - `packages/configs/*` are private `@repo/*` presets, never published.
 - `examples/api` is the consumer-side demonstration. It is in `.changeset/config.json#ignore` and never enters the release flow.
 - `docs/` is a Fumadocs site deployed to Vercel independently of package release — `deploy-docs.yml` ≠ `release.yml`.
-- `scripts/` holds one-shot maintenance tooling (`setup-project.ts` to replace org/repo placeholders and set the repository URL, `setup-github.ts` to configure GitHub labels, rulesets, and milestones), not runtime code.
+- `scripts/` holds maintenance tooling (`setup-project.ts` to replace org/repo placeholders and set the repository URL, `changesets/*` release helpers), not runtime code. Recurring repository config is **declarative**: `.github/labels.yml`, `.github/milestones.yml`, and `.github/rulesets.json` are synced/applied via `repo-config.yml` and a one-time `gh api` call (see `MAINTAINERS.md`).
 
 ---
 
@@ -69,8 +69,11 @@ Every change must pass:
 Add when the change touches the matching area:
 
 - `pnpm docs:build` — when editing anything under `docs/`.
-- `pnpm pack:dry-run` and `pnpm -r --filter './packages/**' --filter '!@repo/*' exec publint` — when editing a publishable package's manifest or its public exports.
-- Repeat the relevant suite under `nvm use 22` then `nvm use 24` when the change is runtime-sensitive.
+- `pnpm publint`, `pnpm pack:dry-run`, and `pnpm attw` — when editing a publishable package's manifest or its public exports.
+- Repeat the relevant suite under `nvm use 22` then `nvm use 24` when the change is runtime-sensitive (CI runs a Node 22/24 matrix).
+
+Commits and PR titles must be valid Conventional Commits — `commit-msg` (Husky + commitlint)
+enforces it locally, and CI gates the PR title (squash-merge subject).
 
 No change is considered ready while any required step fails.
 

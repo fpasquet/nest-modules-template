@@ -10,7 +10,8 @@ The repository is intentionally minimal: one publishable package, one example AP
 - `examples/api`: small NestJS app consuming the package from the workspace
 - `docs`: Fumadocs documentation app for package guides and API usage
 - `packages/configs`: private ESLint, Prettier, and TypeScript presets
-- GitHub Actions for CI and npm publishing
+- GitHub Actions for CI (Node 22/24 matrix), package quality gates (publint, pack, attw), CodeQL, and npm publishing
+- Git hooks (Husky + lint-staged + commitlint) and declarative repository config
 - Changesets for package versioning
 
 ## Quickstart
@@ -53,11 +54,11 @@ examples/
 docs/               Fumadocs package documentation
 scripts/
   setup-project.ts  replace template placeholders and set the repository URL
-  setup-github.ts   configure GitHub labels, rulesets, and milestones
-  github/
-    labels.json     label definitions
-    milestones.json milestone definitions (empty by default)
-    rulesets.json   branch protection ruleset for main
+.github/
+  labels.yml        label definitions (synced by the Repository config workflow)
+  milestones.yml    milestone definitions
+  rulesets.json     branch protection ruleset for main (applied once, manually)
+  labeler.yml       path → label mappings for PR auto-labelling
 ```
 
 ## Package Pattern
@@ -104,33 +105,23 @@ After creating a repository from this template:
 
 ## GitHub Repository Setup
 
-After pushing to GitHub, run this once to configure labels, branch protection, and rulesets:
+Repository config is **declarative**. Labels and milestones are defined in
+`.github/labels.yml` and `.github/milestones.yml` and synced automatically by the
+**Repository config** workflow (`.github/workflows/repo-config.yml`) on merge to `main` —
+or on demand via **Actions → Repository config → Run workflow**.
+
+The one-time setup (branch ruleset, repo settings, Actions variables, npm trusted
+publishing, CODEOWNERS) is applied by hand with the [`gh` CLI](https://cli.github.com). For
+example, the branch ruleset:
 
 ```bash
-pnpm setup-github
+gh api --method POST /repos/OWNER/REPO/rulesets --input .github/rulesets.json
 ```
 
-Prerequisites: [`gh` CLI](https://cli.github.com) installed and authenticated with admin access on the repository.
+The full runbook lives in [MAINTAINERS.md](MAINTAINERS.md).
 
-What it applies:
-
-- All issue and PR labels (type, status, priority, scope, package)
-- Branch ruleset: requires 1 approval and passing CI checks before merging to `main`
-- Repository setting: auto-deletes head branches after merge
-
-**Milestones** — `scripts/github/milestones.json` is empty by default. Add entries before running if you want milestones created:
-
-```json
-[
-  {
-    "title": "v1.0.0",
-    "description": "First stable release",
-    "due_on": "2025-12-31T23:59:59Z"
-  }
-]
-```
-
-**Package labels** — when you rename the example package, update the `package: nest-core` entry in `scripts/github/labels.json` to match your package name.
+**Package labels** — when you rename the example package, update the `package: nest-core`
+entry in `.github/labels.yml` and its path mapping in `.github/labeler.yml` to match.
 
 ## Common Commands
 
@@ -151,19 +142,19 @@ pnpm --filter @your-org/nest-core test
 
 ## Publishing
 
-Published packages are versioned with Changesets:
+Packages follow an **alpha-first** lifecycle, versioned with Changesets. Enter prerelease mode once after creating the project:
 
 ```bash
-pnpm changeset
-pnpm version-packages
-pnpm release
+pnpm changeset:pre:alpha
 ```
 
-The release workflow supports npm provenance. Configure npm trusted publishing for your repository, or adapt `.github/workflows/release.yml` to use `NPM_TOKEN`.
+Then add a changeset with each change (`pnpm changeset`). The Release workflow keeps a `chore(release): version packages` PR up to date on `main`; merging it versions the packages.
 
-The workflow is skipped until `NPM_PUBLISH_ENABLED` is set to `true` as a GitHub Actions variable (Settings → Secrets and variables → Actions → Variables).
+Publishing to npm uses **trusted publishing (OIDC)** — no npm token is stored. Because a trusted publisher can only be configured for a package that already exists, the **first publish is manual** (`npm login` + `pnpm release`). Then configure the trusted publisher on npmjs.com and set the `NPM_PUBLISH_ENABLED` Actions variable to `true` (Settings → Secrets and variables → Actions → Variables): merging the version PR now publishes automatically with provenance.
 
-The registry is configured via the `NPM_REGISTRY_URL` variable (set by `pnpm setup-github`). Use `https://registry.npmjs.org` for the public npm registry (default) or `https://npm.pkg.github.com` for GitHub Packages. When using GitHub Packages, authentication uses `GITHUB_TOKEN` automatically — no additional secret is needed.
+The registry is configured via the `NPM_REGISTRY_URL` GitHub Actions variable. Use `https://registry.npmjs.org` for the public npm registry (default) or `https://npm.pkg.github.com` for GitHub Packages. When using GitHub Packages, authentication uses `GITHUB_TOKEN` automatically — no trusted publisher is needed and the first publish can run from CI.
+
+Maintainer-facing details — quality gates, the full release runbook, and repository automation — live in [MAINTAINERS.md](MAINTAINERS.md).
 
 **Dependabot** — patch and minor dependency updates are auto-approved and merged once CI passes. Major updates require manual review.
 
@@ -189,10 +180,11 @@ The documentation displays live GitHub repository stats (stars, forks) via the `
 - [ ] Rename the example package
 - [ ] Update package descriptions and keywords
 - [ ] Update `LICENSE` copyright holder
-- [ ] Configure npm publishing
+- [ ] Enter alpha prerelease mode: `pnpm changeset:pre:alpha` (commit `.changeset/pre.json`)
 - [ ] Update `.github/CODEOWNERS`
-- [ ] Run `pnpm setup-github` to configure labels and branch protection
-- [ ] Set `NPM_PUBLISH_ENABLED = true` in GitHub Actions variables when ready to publish
+- [ ] Apply the branch ruleset and seed labels/milestones (see [MAINTAINERS.md](MAINTAINERS.md))
+- [ ] Publish the first alpha manually, then configure npm trusted publishing (see [MAINTAINERS.md](MAINTAINERS.md))
+- [ ] Set `NPM_PUBLISH_ENABLED = true` in GitHub Actions variables once trusted publishing is configured
 
 ## License
 
