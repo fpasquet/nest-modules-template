@@ -7,13 +7,26 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # Required for npm publish provenance (OIDC).
   id-token: write
+
+concurrency:
+  # Never cancel an in-flight release: a half-published run must finish.
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Disable Husky hooks: the release commit created by changesets/action
+  # (chore(release): version packages) must bypass the local lint-staged /
+  # commitlint hooks — the CI gates validate it instead.
+  HUSKY: 0
 
 jobs:
   release:
     name: Version or publish packages
     if: ${{ vars.NPM_PUBLISH_ENABLED == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -47,6 +60,10 @@ jobs:
         with:
           version: pnpm version-packages
           publish: pnpm release
+          # Conventional-Commit message/title for the changeset-release PR so the
+          # required commitlint and semantic-PR-title checks accept the squash merge.
+          commit: 'chore(release): version packages'
+          title: 'chore(release): version packages'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ALLOW_MAJOR_BUMPS: ${{ vars.ALLOW_MAJOR_BUMPS }}
