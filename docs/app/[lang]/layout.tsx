@@ -1,16 +1,12 @@
 import type { ReactNode } from 'react';
 
-import { defineI18nUI } from 'fumadocs-ui/i18n';
+import { i18nProvider } from 'fumadocs-ui/i18n';
 import { RootProvider } from 'fumadocs-ui/provider/next';
 
+import { LocaleNormalizedFramework } from '@/components/locale-normalized-framework';
 import { i18n } from '@/lib/i18n';
-import en from '@/messages/en.json';
-import fr from '@/messages/fr.json';
-
-const { provider } = defineI18nUI(i18n, {
-  en,
-  fr,
-});
+import { JsonLd, softwareSourceCodeJsonLd, webSiteJsonLd } from '@/lib/json-ld';
+import { translations } from '@/lib/translations';
 
 export function generateStaticParams() {
   return i18n.languages.map((lang) => ({ lang }));
@@ -26,8 +22,12 @@ export default async function LangLayout({
   const { lang } = await params;
 
   return (
-    <RootProvider i18n={provider(lang)} search={{ enabled: false }}>
-      {children}
+    <RootProvider i18n={i18nProvider(translations, lang)}>
+      {/* Site-wide structured data: emitted from the locale layout because the
+          home route only redirects to the docs. */}
+      <JsonLd data={webSiteJsonLd()} />
+      <JsonLd data={softwareSourceCodeJsonLd()} />
+      <LocaleNormalizedFramework>{children}</LocaleNormalizedFramework>
     </RootProvider>
   );
 }
