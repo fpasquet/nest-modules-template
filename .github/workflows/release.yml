@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  # Required for npm trusted publishing (OIDC).
+  # Required for npm trusted publishing (OIDC) — no NPM_TOKEN needed. Also covers provenance.
   id-token: write
 
 concurrency:
@@ -25,23 +25,28 @@ jobs:
   release:
     name: Version or publish packages
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
           # Only GitHub Packages needs .npmrc token auth (NODE_AUTH_TOKEN).
           # registry.npmjs.org authenticates via OIDC trusted publishing — leave
           # registry-url empty so setup-node writes no _authToken placeholder.
           registry-url: ${{ vars.NPM_REGISTRY_URL == 'https://npm.pkg.github.com' && 'https://npm.pkg.github.com' || '' }}
+
+      - name: Upgrade npm for trusted publishing
+        # Trusted publishing (OIDC) requires npm CLI >= 11.5.1.
+        if: ${{ vars.NPM_PUBLISH_ENABLED == 'true' }}
+        run: npm install -g npm@latest
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -49,24 +54,26 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Update npm for trusted publishing
-        # npm trusted publishing (OIDC) needs npm >= 11.5.1; Node 22 ships npm 10.
-        if: ${{ vars.NPM_PUBLISH_ENABLED == 'true' }}
-        run: npm install --global npm@latest
-
       - name: Create release PR or publish
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          version: pnpm version-packages
+          # v2 reads the token from this input only — the GITHUB_TOKEN env var is ignored.
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          version-script: pnpm version-packages
           # Publishing is opt-in: while NPM_PUBLISH_ENABLED is unset the action
           # only creates/updates the version PR, so changesets keep accumulating
           # there until the first (manual) publish is done.
-          publish: ${{ vars.NPM_PUBLISH_ENABLED == 'true' && 'pnpm release' || '' }}
+          publish-script: ${{ vars.NPM_PUBLISH_ENABLED == 'true' && 'pnpm release' || '' }}
           # Conventional-Commit message/title for the changeset-release PR so the
           # required commitlint and semantic-PR-title checks accept the squash merge.
-          commit: 'chore(release): version packages'
-          title: 'chore(release): version packages'
+          commit-message: 'chore(release): version packages'
+          pr-title: 'chore(release): version packages'
+          # Both default to false in v2; v1 created releases and pushed tags on every publish.
+          create-github-releases: true
+          push-git-tags: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Token auth only for GitHub Packages; npmjs publishes via OIDC.
+          # No NPM_TOKEN on npmjs: the publish authenticates via npm trusted publishing
+          # (OIDC), which also attaches build provenance to every package (needs
+          # id-token: write). Token auth is only used for GitHub Packages.
+          NPM_CONFIG_PROVENANCE: true
           NODE_AUTH_TOKEN: ${{ vars.NPM_REGISTRY_URL == 'https://npm.pkg.github.com' && secrets.GITHUB_TOKEN || '' }}

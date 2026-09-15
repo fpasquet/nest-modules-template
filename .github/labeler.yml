@@ -1,4 +1,4 @@
-# PR auto-labelling by changed path (actions/labeler@v5).
+# PR auto-labelling by changed path (actions/labeler@v7).
 # Label definitions live in .github/labels.yml; this file only maps paths to them.
 # Add a new `package: <name>` mapping here (and a matching label in labels.yml)
 # whenever you add a publishable package — no workflow edit required.
@@ -29,6 +29,7 @@
           - 'pnpm-workspace.yaml'
           - 'commitlint.config.mjs'
           - 'lint-staged.config.mjs'
+          - 'codecov.yml'
 
 'package: nest-core':
   - changed-files:

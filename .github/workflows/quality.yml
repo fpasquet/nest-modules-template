@@ -15,18 +15,18 @@ jobs:
   package-quality:
     name: Package and docs quality checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
@@ -34,6 +34,11 @@ jobs:
 
       - name: Build packages
         run: pnpm build
+        env:
+          # Authenticate the GitHub API calls made while prerendering the docs
+          # site (GithubInfo widget) so the build does not hit the anonymous
+          # per-IP rate limit.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Validate package manifests
         run: pnpm publint
@@ -43,3 +48,9 @@ jobs:
 
       - name: Validate type resolution (attw)
         run: pnpm attw
+
+      # Every symbol a package exports is public API under semver, so it must be listed in
+      # its API reference "Public exports" section — an unlisted export is either accidental
+      # or undocumented, and removing it after a release costs a major.
+      - name: Verify documented public exports
+        run: pnpm check:api-exports

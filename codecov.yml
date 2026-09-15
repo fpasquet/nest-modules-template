@@ -1,0 +1,25 @@
+coverage:
+  status:
+    project:
+      default:
+        target: 90%
+        threshold: 1%
+
+# One flag per publishable package so each README can show its own coverage badge
+# (https://codecov.io/.../graph/badge.svg?flag=<package>). carryforward keeps
+# a flag's last value when a PR/commit does not touch that package.
+# Add an entry here whenever a new package is added under packages/.
+flag_management:
+  default_rules:
+    carryforward: true
+    statuses:
+      - type: project
+        target: 90%
+  individual_flags:
+    - name: nest-core
+      paths:
+        - packages/nest-core/
+
+comment:
+  layout: 'header, flags, files'
+  require_changes: true

@@ -13,21 +13,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Verify (format, lint, typecheck, build)
+  check:
+    name: Check (format, lint, typecheck, build, Node 24)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
@@ -37,36 +37,40 @@ jobs:
         run: pnpm format:check
 
       - name: Lint
-        # Cap Turbo concurrency: type-aware ESLint is memory-heavy and running
-        # one process per package on a 2-core runner starves the largest one
-        # (docs), making its worker time out with "Atomics.wait() failed".
         run: pnpm lint
-        env:
-          TURBO_CONCURRENCY: 2
 
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Build
         run: pnpm build
+        env:
+          # Authenticate GitHub API calls made while prerendering the docs site
+          # (GithubInfo widget). Without it, anonymous requests share the per-IP
+          # 60 req/h limit and the build fails with "API rate limit exceeded".
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   test:
     name: Test (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        node-version: [22, 24]
+        node-version: [24, 26]
+    env:
+      # Job-level so the upload step's `if` can read it: the `secrets` context is
+      # not available in a step-level `if`.
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
@@ -77,14 +81,61 @@ jobs:
       - name: Test with coverage
         run: pnpm test:cov
 
+      # One flag per package, so each README can carry its own coverage badge.
+      # Skipped entirely when CODECOV_TOKEN is unset (forks, or a repo that has
+      # not enabled Codecov) instead of failing the job.
+      - name: Upload coverage reports to Codecov
+        if: env.CODECOV_TOKEN != ''
+        run: |
+          set -euo pipefail
+          curl -Os https://cli.codecov.io/latest/linux/codecov
+          chmod +x codecov
+          for dir in packages/*/; do
+            name=$(basename "${dir%/}")
+            file="${dir}coverage/lcov.info"
+            [ -f "$file" ] || continue
+            echo "Uploading coverage for $name"
+            ./codecov upload-process \
+              --disable-search \
+              --flag "$name" \
+              --file "$file" \
+              --fail-on-error \
+              --token "$CODECOV_TOKEN"
+          done
+
+  e2e:
+    name: E2E (example-api)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Boots the example application over HTTP against the built packages — the
+      # only gate that exercises a package the way a consumer installs it.
+      - name: E2E tests
+        run: pnpm test:e2e
+
   commitlint:
     name: Validate commit messages
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -92,15 +143,15 @@ jobs:
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Validate PR commits
+      - name: Lint commits in the pull request
         run: >-
           pnpm exec commitlint
           --from ${{ github.event.pull_request.base.sha }}
@@ -108,17 +159,17 @@ jobs:
           --verbose
 
   ci:
-    # Stable required status check: the branch ruleset requires "CI", which stays
+    # Single required status check: the branch ruleset points at "CI", which stays
     # green/red regardless of the Node matrix dimensions reported by `test`.
     name: CI
     runs-on: ubuntu-latest
-    needs: [verify, test]
+    needs: [check, test, e2e]
     if: always()
     steps:
-      - name: Verify required jobs succeeded
+      - name: Check required jobs succeeded
         run: |
-          if [ "${{ needs.verify.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ]; then
-            echo "One or more required CI jobs failed (verify=${{ needs.verify.result }}, test=${{ needs.test.result }})."
+          if [ "${{ needs.check.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.e2e.result }}" != "success" ]; then
+            echo "One or more required CI jobs failed (check=${{ needs.check.result }}, test=${{ needs.test.result }}, e2e=${{ needs.e2e.result }})."
             exit 1
           fi
           echo "All CI jobs passed."
