@@ -13,6 +13,9 @@ maintainers.
 | Git hooks          | Husky + lint-staged + commitlint  | `.husky/`, `*.config.mjs`                          |
 | Lint/format/types  | `@repo/*` presets                 | `packages/configs/*`                               |
 | Package gates      | publint, `npm pack` dry-run, attw | `pnpm publint` / `pnpm pack:dry-run` / `pnpm attw` |
+| Package build      | `@repo/build`                     | `repo-build` / `repo-clean` (no `rimraf`)          |
+| E2E                | Jest + supertest                  | `examples/api/test/` — `pnpm test:e2e`             |
+| Coverage           | Codecov (one flag per package)    | `codecov.yml` — opt-in via `CODECOV_TOKEN`         |
 | Docs site          | Fumadocs (Next.js)                | `docs/` — deployed by `deploy-docs.yml`            |
 
 ## Quality gates
@@ -23,19 +26,31 @@ Mandatory before delivery (also enforced in CI):
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
+When the example app or a behaviour it exercises over HTTP changes, run the end-to-end suite:
+
+```bash
+pnpm test:e2e       # boots examples/api against the built packages (supertest)
+```
+
 When a publishable package's manifest or public exports change, also run the publish gates:
 
 ```bash
-pnpm publint        # manifest / exports correctness
-pnpm pack:dry-run   # what actually ends up in the tarball
-pnpm attw           # Are the Types Wrong? — type resolution across module systems
+pnpm publint            # manifest / exports correctness
+pnpm pack:dry-run       # what actually ends up in the tarball
+pnpm attw               # Are the Types Wrong? — type resolution across module systems
+pnpm check:api-exports  # every barrel export listed in its API reference page
 ```
 
-CI maps these to workflows: **CI** (`ci.yml`: verify + a Node 22/24 test matrix, with an
-aggregate `CI` gate), **Quality** (`quality.yml`: publint + pack + attw),
-**CodeQL** (`codeql.yml`, informational), plus **Validate commit messages** and **Semantic PR
-title** gates. The branch ruleset (`.github/rulesets.json`) requires `CI`, `Package and docs
-quality checks`, `Validate commit messages`, and `Semantic PR title`.
+CI maps these to workflows: **CI** (`ci.yml`: `check` + a Node 24/26 test matrix + an `e2e`
+job, with an aggregate `CI` gate), **Quality** (`quality.yml`: publint + pack + attw +
+documented exports), **CodeQL** (`codeql.yml`, informational), plus **Validate commit
+messages** and **Semantic PR title** gates. The branch ruleset (`.github/rulesets.json`)
+requires `CI`, `Package and docs quality checks`, `Validate commit messages`, and `Semantic PR
+title`.
+
+Coverage upload is opt-in: the test job pushes one Codecov flag per package (thresholds in
+`codecov.yml`) only when the `CODECOV_TOKEN` secret exists, so forks and un-configured repos
+are unaffected.
 
 ## Releasing
 
@@ -167,6 +182,10 @@ gh variable set NPM_PUBLISH_ENABLED --body true
 
 # 4. CODEOWNERS — edit `.github/CODEOWNERS` (`* @your-org/maintainers`) as the
 #    maintainer set changes.
+
+# 5. Coverage (optional) — enable the repo on codecov.io, then store its token.
+#    Without it the upload step is skipped, and nothing else changes.
+gh secret set CODECOV_TOKEN
 ```
 
 After applying the ruleset, trigger **Repository config** once to seed labels and milestones.
@@ -176,3 +195,17 @@ After applying the ruleset, trigger **Repository config** once to seed labels an
 `docs/` is a standalone Fumadocs (Next.js) app deployed to Vercel by `.github/workflows/deploy-docs.yml`
 — gated by the `VERCEL_PROJECT_ID` variable (plus `VERCEL_ORG_ID` and the `VERCEL_TOKEN`
 secret). It releases independently of the packages. Validate locally with `pnpm docs:build`.
+
+Two build-time environment variables shape the published site's SEO surface (canonical URLs,
+`sitemap.xml`, `robots.txt`, Open Graph tags and JSON-LD), all read in `docs/lib/constants.ts`:
+
+| Variable                               | Purpose                                                           |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                 | Public base URL of the docs site. **Set this before publishing.** |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional `google-site-verification` token.                        |
+
+Set `VERCEL_DEEP_CLONE=true` on the Vercel project so the full git history is available at
+build time: the `last-modified` plugin derives each page's `<lastmod>` / `dateModified` from it.
+
+The docs build also reads `GITHUB_TOKEN` (provided by CI) to authenticate the repository-stats
+request made while prerendering — anonymous calls share a 60 req/h per-IP limit and fail the build.

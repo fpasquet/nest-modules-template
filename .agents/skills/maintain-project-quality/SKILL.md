@@ -12,7 +12,7 @@ Repository-wide tooling changes: anything under `.github/`, `turbo.json`, root `
 ## Cross-cutting rules
 
 - `.github/workflows/` already covers CI (lint / typecheck / test / build), package quality (`publint` + `pack:dry-run`), release (Changesets with npm provenance), and docs deployment to Vercel. Adapt existing jobs rather than adding parallel ones.
-- All jobs pin Node 22 via `actions/setup-node@v4` with `cache: pnpm`. Do not introduce a matrix unless the change explicitly requires multi-version testing.
+- Jobs use `actions/setup-node@v7` with `cache: pnpm`, on Node 24 by default. The unit-test job already runs a `[24, 26]` matrix (24 is the `engines.node` floor) and the e2e job runs on Node 24 — mirror the relevant existing job rather than inventing a version or adding a parallel matrix.
 - Docs deployment and package release are independent — never merge them into a single workflow.
 - The canonical filter for "publishable packages only" is `--filter './packages/**' --filter '!@repo/*'`. Use it whenever an operation must skip the `@repo/*` presets.
 - Prefer extending root `package.json` scripts over duplicating command lines inside workflows.
@@ -25,7 +25,7 @@ Run after any cross-cutting edit — old package names or retired tooling should
 
 ```bash
 rg -n "nest-core|nest-config|nestjs-core|@your-org/nest-core|@your-org/nest-config" .github README.md package.json docs packages examples scripts
-rg -n "node-version: 20|node 20|Node 20|vitest|tsup|\.nvmrc" .github README.md package.json docs packages examples scripts
+rg -n "node-version: 20|node-version: 22|Node 20|Node 22|rimraf|vitest|tsup|\.nvmrc" .github README.md package.json docs packages examples scripts
 ```
 
 Remove every match.

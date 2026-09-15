@@ -8,9 +8,9 @@ The repository is intentionally minimal: one publishable package, one example AP
 
 - `packages/nest-core`: publishable NestJS package boilerplate
 - `examples/api`: small NestJS app consuming the package from the workspace
-- `docs`: Fumadocs documentation app for package guides and API usage
+- `docs`: Fumadocs documentation app for package guides and API usage (English, i18n-ready)
 - `packages/configs`: private ESLint, Prettier, and TypeScript presets
-- GitHub Actions for CI (Node 22/24 matrix), package quality gates (publint, pack, attw), CodeQL, and npm publishing
+- GitHub Actions for CI (Node 24/26 matrix, e2e job, coverage upload), package quality gates (publint, pack, attw, documented exports), CodeQL, and npm publishing
 - Git hooks (Husky + lint-staged + commitlint) and declarative repository config
 - Changesets for package versioning
 
@@ -18,8 +18,8 @@ The repository is intentionally minimal: one publishable package, one example AP
 
 Requirements:
 
-- Node.js `22+`
-- pnpm `10+`
+- Node.js `24+`
+- pnpm `11+` (installed automatically from the `packageManager` field)
 
 ```bash
 pnpm install
@@ -51,7 +51,7 @@ packages/
   configs/          private workspace tooling configs
 examples/
   api/              local app used to try the package
-docs/               Fumadocs package documentation
+docs/               Fumadocs package documentation (English, `.en.mdx`)
 scripts/
   setup-project.ts  replace template placeholders and set the repository URL
 .github/

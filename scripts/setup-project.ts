@@ -124,12 +124,7 @@ export class AppController {
     rmSync(join(docsDir, dir), { recursive: true, force: true });
     console.log(`  removed: docs/content/docs/${dir}`);
   }
-  for (const file of [
-    'getting-started.mdx',
-    'getting-started.en.mdx',
-    'example-api.mdx',
-    'example-api.en.mdx',
-  ]) {
+  for (const file of ['getting-started.en.mdx', 'example-api.en.mdx']) {
     unlinkSync(join(docsDir, file));
     console.log(`  removed: docs/content/docs/${file}`);
   }
@@ -142,21 +137,7 @@ export class AppController {
   );
   console.log('  reset:   docs/content/docs/meta.json');
 
-  writeFileSync(
-    join(docsDir, 'index.mdx'),
-    `---
-title: Introduction
-description: Documentation pour ${repo}.
----
-
-## Introduction
-
-Ajoutez ici la documentation de votre projet.
-`,
-    'utf-8',
-  );
-  console.log('  reset:   docs/content/docs/index.mdx');
-
+  // Single language, `.en.mdx` suffix kept: see docs/lib/constants.ts.
   writeFileSync(
     join(docsDir, 'index.en.mdx'),
     `---
