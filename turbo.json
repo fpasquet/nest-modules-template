@@ -34,6 +34,7 @@
     },
     "start:dev": {
       "dependsOn": ["^build"],
+      "passThroughEnv": ["PORT", "NODE_ENV", "LOG_LEVEL"],
       "cache": false,
       "persistent": true
     },
@@ -46,6 +47,11 @@
       "inputs": ["src/**", "package.json"],
       "outputs": ["coverage/**"]
     },
+    "test:e2e": {
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["PORT", "NODE_ENV", "LOG_LEVEL"],
+      "cache": false
+    },
     "typecheck": {
       "dependsOn": ["^build"],
       "inputs": [
@@ -54,6 +60,7 @@
         "lib/**",
         "messages/**",
         "src/**",
+        "test/**",
         "tsconfig.json",
         "package.json"
       ]
