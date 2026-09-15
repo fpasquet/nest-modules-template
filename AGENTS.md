@@ -2,14 +2,14 @@
 
 ## Project overview
 
-Open-source template for publishing NestJS packages from a pnpm + Turborepo monorepo. It ships one publishable package as a reference (`@your-org/nest-core`), a consuming example app (`example-api`), shared `@repo/*` workspace presets, a bilingual Fumadocs site, and the CI / release automation needed to publish to npm.
+Open-source template for publishing NestJS packages from a pnpm + Turborepo monorepo. It ships one publishable package as a reference (`@your-org/nest-core`), a consuming example app (`example-api`), shared `@repo/*` workspace presets, an English Fumadocs site wired for i18n, and the CI / release automation needed to publish to npm.
 
 Downstream consumers create a repository from the template, run `pnpm setup-project`, replace the example package with their own, and inherit a working publish-and-docs pipeline.
 
 Constraints:
 
 - Open source, MIT licensed.
-- Only Node `>=22.0.0` is supported. No legacy Node 20, no `.nvmrc`.
+- Only Node `>=24.0.0` is supported. No legacy Node 20/22, no `.nvmrc`.
 - Public package APIs must remain importable from the package root only.
 - The documentation site targets package consumers, never maintainers of the template itself.
 
@@ -17,7 +17,7 @@ Constraints:
 
 ## Technical stack
 
-NestJS + TypeScript packages, Jest for tests, ESLint + Prettier, Turborepo for task orchestration, Changesets for versioning and publishing, Fumadocs (Next.js + MDX) for the bilingual `fr` / `en` documentation site. Exact versions live in the respective `package.json` files.
+NestJS + TypeScript packages, Jest for tests, ESLint + Prettier, Turborepo for task orchestration, Changesets for versioning and publishing, Husky + lint-staged + commitlint for Git hooks, Fumadocs (Next.js + MDX) for the documentation site (English, i18n-ready). Exact versions live in the respective `package.json` files.
 
 Shared ESLint / Prettier / TypeScript / Jest rules live in `packages/configs/*` and are consumed as `@repo/*` packages with `workspace:*`. Never duplicate compiler, lint, or test options downstream — extend the preset.
 
@@ -28,10 +28,10 @@ Shared ESLint / Prettier / TypeScript / Jest rules live in `packages/configs/*` 
 The agent should introspect the workspace before editing; only the non-obvious rules are listed here.
 
 - `packages/<name>` is the only path for publishable packages. New packages mirror the shape of `packages/nest-core`.
-- `packages/configs/*` are private `@repo/*` presets, never published.
+- `packages/configs/*` are private `@repo/*` presets, never published. `@repo/build` is the shared build entry point: publishable packages run `repo-build` (clean `dist` + `tsc -p tsconfig.build.json`) and every workspace cleans with `repo-clean` — no `rimraf` dependency anywhere.
 - `examples/api` is the consumer-side demonstration. It is in `.changeset/config.json#ignore` and never enters the release flow.
-- `docs/` is a Fumadocs site deployed to Vercel independently of package release — `deploy-docs.yml` ≠ `release.yml`.
-- `scripts/` holds one-shot maintenance tooling (`setup-project.ts` to replace org/repo placeholders and set the repository URL, `setup-github.ts` to configure GitHub labels, rulesets, and milestones), not runtime code.
+- `docs/` is a Fumadocs site deployed to Vercel independently of package release — `deploy-docs.yml` ≠ `release.yml`. Its SEO surface is generated, never hand-maintained: `app/sitemap.ts`, `app/robots.ts`, the Open Graph images (`app/opengraph-image.tsx`, `app/og/[lang]/docs/[[...slug]]/route.tsx` + `lib/og-template.tsx`), the JSON-LD helpers in `lib/json-ld.tsx`, and the self-hosted search route `app/api/search/route.ts`. Site identity (name, URLs, languages, organization) lives only in `docs/lib/constants.ts`.
+- `scripts/` holds maintenance tooling (`setup-project.ts` to replace org/repo placeholders and set the repository URL, `changesets/*` release helpers), not runtime code. Recurring repository config is **declarative**: `.github/labels.yml`, `.github/milestones.yml`, and `.github/rulesets.json` are synced/applied via `repo-config.yml` and a one-time `gh api` call (see `MAINTAINERS.md`).
 
 ---
 
@@ -40,10 +40,10 @@ The agent should introspect the workspace before editing; only the non-obvious r
 - Public exports live exclusively in each package's `src/index.ts`. Deep imports from `dist/` or internal paths are not part of the public API.
 - Every public symbol that should appear in the API reference carries TSDoc comments — `<AutoTypeTable>` reads them.
 - NestJS modules use `ConfigurableModuleBuilder` with `forRoot` / `forRootAsync`. Options expose an `isGlobal` flag forwarded as `global` on the returned `DynamicModule`.
-- Publishable packages declare `"type": "commonjs"`, `"sideEffects": false`, `"engines.node": ">=22.0.0"`, and treat NestJS + `reflect-metadata` + `rxjs` as **peer** dependencies (and as devDependencies for local tests).
+- Publishable packages declare `"type": "commonjs"`, `"sideEffects": false`, `"engines.node": ">=24.0.0"`, and treat NestJS + `reflect-metadata` + `rxjs` as **peer** dependencies (and as devDependencies for local tests).
 - Tests live next to the source as `*.spec.ts` and run under Jest with `ts-jest`.
 - `@your-org/*` and `your-repo` are placeholders kept literal across the repo. They are replaced via `pnpm setup-project` in a downstream clone, never by hand.
-- French and English documentation files stay structurally identical. The default language is `fr` (bare filename); `en` pages use the `.en.mdx` suffix.
+- Documentation is **English only, with the i18n plumbing kept**: every page is a single `<page>.en.mdx` file, and the i18n plumbing stays in place (the `[lang]` route segment, `docs/lib/i18n.ts`, `messages/en.json`). Writing one language means no page is ever duplicated or left to drift out of sync; adding a language later is additive — declare it in `SUPPORTED_LANGUAGES` (`docs/lib/constants.ts`), add `messages/<lang>.json`, then translate pages one `<page>.<lang>.mdx` at a time. Never create a bare-slug `<page>.mdx`. `meta.json` is language-agnostic — one entry per slug, no suffix.
 - Any user-visible change to a publishable package requires a Changeset entry (`pnpm changeset`). `example-api` and `@repo/*` are excluded from publishing.
 
 ---
@@ -69,8 +69,12 @@ Every change must pass:
 Add when the change touches the matching area:
 
 - `pnpm docs:build` — when editing anything under `docs/`.
-- `pnpm pack:dry-run` and `pnpm -r --filter './packages/**' --filter '!@repo/*' exec publint` — when editing a publishable package's manifest or its public exports.
-- Repeat the relevant suite under `nvm use 22` then `nvm use 24` when the change is runtime-sensitive.
+- `pnpm test:e2e` — when touching `examples/api`, or a package behaviour the example exercises over HTTP.
+- `pnpm publint`, `pnpm pack:dry-run`, `pnpm attw`, and `pnpm check:api-exports` — when editing a publishable package's manifest or its public exports (`check:api-exports` fails on any export missing from the package's API reference "Public exports" section).
+- Repeat the relevant suite under `nvm use 24` then `nvm use 26` when the change is runtime-sensitive (CI runs a Node 24/26 matrix).
+
+Commits and PR titles must be valid Conventional Commits — `commit-msg` (Husky + commitlint)
+enforces it locally, and CI gates the PR title (squash-merge subject).
 
 No change is considered ready while any required step fails.
 
@@ -83,7 +87,7 @@ No change is considered ready while any required step fails.
 - **KISS**: a package template should be obvious before it is clever. Prefer one explicit module + service pattern over abstract factories. Three similar lines beat a premature abstraction.
 - **Configurability**: anything environment-specific is supplied by the _consumer_ through module options (`forRoot` / `forRootAsync`). Packages never read `process.env` directly — that decision belongs to the host application (`examples/api` shows the pattern).
 - **Dependency hygiene**: before adding a new runtime dependency, check whether NestJS, `rxjs`, or an existing package already provides it. New dependencies must be actively maintained, lightweight, and declared in the correct bucket — `peerDependencies` for anything the consumer also installs.
-- **Documentation in sync**: any change to a publishable package's public API requires updating its `docs/content/docs/packages/<name>.{,en.}mdx` page, its `api-reference/<name>.{,en.}mdx` page, and — where relevant — its tutorials. Both languages must be touched in the same change.
+- **Documentation in sync**: any change to a publishable package's public API requires updating its `docs/content/docs/packages/<name>.en.mdx` page, its `api-reference/<name>.en.mdx` page, and — where relevant — its tutorials.
 
 ---
 
@@ -96,7 +100,7 @@ No change is considered ready while any required step fails.
 3. Add or update `*.spec.ts` next to the code to cover the new behaviour.
 4. Export anything intended for consumers from the package's `src/index.ts` only, and add TSDoc on every new public symbol.
 5. If the feature is demonstrable, wire it into `examples/api`.
-6. Update the matching Fumadocs pages (package guide, API reference, tutorial) in both `fr` and `en`.
+6. Update the matching Fumadocs pages (package guide, API reference, tutorial).
 7. Run the mandatory validation suite, then add `pnpm changeset`.
 
 ### When fixing a bug

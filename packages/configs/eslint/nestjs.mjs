@@ -6,7 +6,9 @@ import tseslint from 'typescript-eslint';
 
 export default (dirname) =>
   tseslint.config(
-    { ignores: ['eslint.config.mjs', 'eslint.config.js'] },
+    // Tooling config files: the type-aware project service cannot resolve them
+    // (they are outside every tsconfig `include`) and they hold no app logic.
+    { ignores: ['eslint.config.mjs', 'eslint.config.js', '**/*.config.cjs'] },
     eslint.configs.recommended,
     ...tseslint.configs.recommendedTypeChecked,
     {
@@ -21,9 +23,24 @@ export default (dirname) =>
           tsconfigRootDir: dirname,
         },
       },
+      // Type-aware rules — require projectService: true
       rules: {
-        '@typescript-eslint/no-floating-promises': 'warn',
-        '@typescript-eslint/no-unsafe-argument': 'warn',
+        '@typescript-eslint/no-floating-promises': 'error',
+        '@typescript-eslint/no-unsafe-argument': 'error',
+        '@typescript-eslint/no-unsafe-assignment': 'error',
+        '@typescript-eslint/require-await': 'error',
+        '@typescript-eslint/prefer-nullish-coalescing': 'error',
+        '@typescript-eslint/prefer-optional-chain': 'error',
+        // Re-declared here to override recommendedTypeChecked's stricter default
+        // which lacks the ignore patterns defined in base.mjs.
+        '@typescript-eslint/no-unused-vars': [
+          'error',
+          {
+            argsIgnorePattern: '^_',
+            varsIgnorePattern: '^_',
+            caughtErrorsIgnorePattern: '^_',
+          },
+        ],
       },
     },
     {

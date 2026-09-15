@@ -38,6 +38,15 @@ export default (options = {}) =>
       },
     },
     {
+      // React components infer their return type (JSX.Element / ReactNode) —
+      // explicit annotations add noise without safety benefit here.
+      // Components are also legitimately longer than back-end functions.
+      rules: {
+        '@typescript-eslint/explicit-module-boundary-types': 'off',
+        'max-lines-per-function': 'off',
+      },
+    },
+    {
       languageOptions: {
         globals: {
           ...globals.browser,

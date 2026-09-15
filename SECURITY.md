@@ -8,7 +8,7 @@ Only the latest minor version of each package is actively supported with securit
 
 Please do not open a public issue for security vulnerabilities.
 
-Email `security@example.com` with:
+Open a [GitHub Security Advisory](https://github.com/your-org/your-repo/security/advisories/new) with:
 
 - Affected package and version.
 - Vulnerability description.

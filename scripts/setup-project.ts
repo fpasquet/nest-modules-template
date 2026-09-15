@@ -124,12 +124,7 @@ export class AppController {
     rmSync(join(docsDir, dir), { recursive: true, force: true });
     console.log(`  removed: docs/content/docs/${dir}`);
   }
-  for (const file of [
-    'getting-started.mdx',
-    'getting-started.en.mdx',
-    'example-api.mdx',
-    'example-api.en.mdx',
-  ]) {
+  for (const file of ['getting-started.en.mdx', 'example-api.en.mdx']) {
     unlinkSync(join(docsDir, file));
     console.log(`  removed: docs/content/docs/${file}`);
   }
@@ -142,21 +137,7 @@ export class AppController {
   );
   console.log('  reset:   docs/content/docs/meta.json');
 
-  writeFileSync(
-    join(docsDir, 'index.mdx'),
-    `---
-title: Introduction
-description: Documentation pour ${repo}.
----
-
-## Introduction
-
-Ajoutez ici la documentation de votre projet.
-`,
-    'utf-8',
-  );
-  console.log('  reset:   docs/content/docs/index.mdx');
-
+  // Single language, `.en.mdx` suffix kept: see docs/lib/constants.ts.
   writeFileSync(
     join(docsDir, 'index.en.mdx'),
     `---
@@ -237,12 +218,27 @@ if (clean) {
 }
 
 console.log('\nNext steps:');
-console.log('  pnpm install        update the lockfile');
-console.log('  pnpm setup-github   configure labels and branch protection (requires gh CLI)');
+console.log('  pnpm install        update the lockfile and install Git hooks');
+console.log('');
+console.log('  Repository config (see MAINTAINERS.md for the full runbook):');
+console.log(
+  '    - edit .github/labels.yml / milestones.yml, then run the "Repository config" workflow',
+);
+console.log('    - apply the branch ruleset once:');
+console.log(
+  '        gh api --method POST /repos/OWNER/REPO/rulesets --input .github/rulesets.json',
+);
+console.log('');
+console.log('  Release lifecycle (see MAINTAINERS.md → Releasing):');
+console.log(
+  '    pnpm changeset:pre:alpha     enter alpha prerelease mode (commit .changeset/pre.json)',
+);
+console.log('    first publish is manual (npm login + pnpm release), then configure npm');
+console.log('    trusted publishing on npmjs.com');
 console.log('');
 console.log('  GitHub Actions variables (Settings → Secrets and variables → Actions → Variables):');
 console.log(
-  '    NPM_PUBLISH_ENABLED = true   enable the release workflow once npm publishing is configured',
+  '    NPM_PUBLISH_ENABLED = true   enable CI publishing once trusted publishing is configured',
 );
 console.log(
   '    VERCEL_PROJECT_ID   = …      enable the deploy-docs workflow once Vercel is linked',

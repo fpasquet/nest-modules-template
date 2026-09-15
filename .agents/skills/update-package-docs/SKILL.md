@@ -1,20 +1,22 @@
 ---
 name: update-package-docs
-description: Edit the Fumadocs site under docs/ — package guides, tutorials, generated API reference, navigation meta, and bilingual fr/en content. Use whenever a publishable package's public API, options, or consumer usage changes, or when the docs navigation, examples, or tutorials need to evolve.
+description: Edit the Fumadocs site under docs/ — package guides, tutorials, generated API reference, navigation meta, and English content. Use whenever a publishable package's public API, options, or consumer usage changes, or when the docs navigation, examples, or tutorials need to evolve.
 ---
 
 # Update package docs
 
 ## When to apply
 
-- **Public API change** (new option, new export, type rename) → `packages/<name>.{,en.}mdx` for the narrative **and** `api-reference/<name>.{,en.}mdx` for the `<AutoTypeTable>` entries.
+- **Public API change** (new option, new export, type rename) → `packages/<name>.en.mdx` for the narrative **and** `api-reference/<name>.en.mdx` for the `<AutoTypeTable>` entries.
 - **New end-to-end usage flow** → add a tutorial under `tutorials/` and list it in `tutorials/meta.json`.
-- **New publishable package** → `packages/<name>.{,en.}mdx`, `api-reference/<name>.{,en.}mdx`, the two corresponding `meta.json` files, and optionally a tutorial.
+- **New publishable package** → `packages/<name>.en.mdx`, `api-reference/<name>.en.mdx`, an entry in the `packages/` and `api-reference/` `meta.json` files, and optionally a tutorial. `pnpm check:api-exports` fails until every barrel export is listed in the reference page's "Public exports" section.
 - **Internal-only change** (refactor, test, tooling) → no docs change.
 
-## Bilingual layout
+## Layout (English, i18n-ready)
 
-`docs/lib/i18n.ts` sets `fr` as the default and `en` as the alternate. French files use the bare slug (`<page>.mdx`); English files use `<page>.en.mdx`. Every page exists in both languages with identical structure — headings, ordering, code blocks, callouts. `meta.json` is language-agnostic: one entry per slug, no `.en` suffix.
+The site ships a single language: `docs/lib/constants.ts` sets `DEFAULT_LANGUAGE = 'en'` and `SUPPORTED_LANGUAGES = ['en']`. Every page is one `<page>.en.mdx` file — never create a bare-slug `<page>.mdx` variant, and never duplicate a page to translate it in place. `meta.json` is language-agnostic: one entry per slug, no `.en` suffix.
+
+The suffix and the `[lang]` route segment are kept on purpose, so adding a language stays additive: declare it in `SUPPORTED_LANGUAGES`, add `docs/messages/<lang>.json`, then translate pages one `<page>.<lang>.mdx` at a time — untranslated pages keep serving English.
 
 ## Content rules
 

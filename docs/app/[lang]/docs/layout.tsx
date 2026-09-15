@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
+import { GithubInfo } from 'fumadocs-ui/components/github-info';
 import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 
-import { GithubInfo } from '@/components/github-info';
-import { GITHUB_URL, SITE_NAME } from '@/lib/constants';
+import { GITHUB_OWNER, GITHUB_REPOSITORY, GITHUB_URL, SITE_NAME } from '@/lib/constants';
 import { i18n } from '@/lib/i18n';
 import { source } from '@/lib/source';
 
@@ -16,20 +16,24 @@ export default async function Layout({
 }) {
   const { lang } = await params;
   const homeUrl = lang === i18n.defaultLanguage ? '/' : `/${lang}`;
-  const [owner, repo] = new URL(GITHUB_URL).pathname.slice(1).split('/');
 
   return (
     <DocsLayout
       githubUrl={GITHUB_URL}
       links={[
         {
-          children: <GithubInfo owner={owner} repo={repo} token={process.env.GITHUB_TOKEN} />,
+          children: (
+            <GithubInfo
+              owner={GITHUB_OWNER}
+              repo={GITHUB_REPOSITORY}
+              token={process.env.GITHUB_TOKEN}
+            />
+          ),
           type: 'custom',
         },
       ]}
       nav={{ title: SITE_NAME, url: homeUrl }}
-      searchToggle={{ enabled: false }}
-      sidebar={{ banner: <SidebarBanner lang={lang} /> }}
+      sidebar={{ banner: <SidebarBanner /> }}
       tree={source.getPageTree(lang)}
     >
       {children}
@@ -37,7 +41,7 @@ export default async function Layout({
   );
 }
 
-function SidebarBanner({ lang }: { lang: string }) {
+function SidebarBanner() {
   return (
     <div
       className="
@@ -45,9 +49,7 @@ function SidebarBanner({ lang }: { lang: string }) {
         text-fd-muted-foreground
       "
     >
-      <span className="font-semibold text-fd-primary">
-        {lang === 'fr' ? 'Packages NestJS open source' : 'Open source NestJS packages'}
-      </span>
+      <span className="font-semibold text-fd-primary">Open source NestJS packages</span>
     </div>
   );
 }
