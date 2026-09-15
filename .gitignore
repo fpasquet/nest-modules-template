@@ -14,3 +14,6 @@ pnpm-debug.log*
 # Per-developer agent skill installs (source of truth is .agents/skills/)
 .claude/skills/
 skills-lock.json
+
+# Vercel deployments (docs site preview/prod links)
+.vercel

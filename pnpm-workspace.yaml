@@ -4,5 +4,13 @@ packages:
   - 'examples/*'
   - 'docs'
 
-onlyBuiltDependencies:
-  - esbuild
+# Explicit allow-list for dependency build scripts (pnpm >= 11). Anything not
+# listed here never runs its install scripts, so a new transitive dependency
+# cannot execute code at install time without a review.
+allowBuilds:
+  '@parcel/watcher': true
+  '@scarf/scarf': false
+  '@tailwindcss/oxide': true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
